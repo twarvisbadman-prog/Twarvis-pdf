@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Twarvis Nexus | Ultimate Student Suite</title>
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Twarvis%20Student%20Suite%22,%22short_name%22:%22Twarvis%22,%22start_url%22:%22.%22,%22display%22:%22standalone%22,%22theme_color%22:%2200ff66%22,%22background_color%22:%22000000%22,%22icons%22:[{%22src%22:%22https://cdn-icons-png.flaticon.com/512/2991/2991144.png%22,%22sizes%22:%22192x192%22,%22type%22:%22image/png%22}]}">
+  <!-- Tesseract OCR -->
+  <script src="npm/tesseract-5/dist/tesseract.min.js"></script>
+  <!-- pdf-lib & jspdf -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: black; font-family: 'Segoe UI', 'Fira Code', monospace; color: #00ff99; overflow-x: hidden; }
+    #matrixCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; background: black; pointer-events: none; }
+    .app-container { position: relative; z-index: 2; max-width: 1450px; margin: 0 auto; padding: 1rem; }
+    /* Header */
+    header { background: rgba(0, 15, 0, 0.85); backdrop-filter: blur(10px); border-radius: 48px; padding: 1rem 2rem; margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; border: 1px solid #2eff7e; box-shadow: 0 0 15px rgba(0,255,100,0.2); }
+    .logo-area { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { font-size: 2.5rem; filter: drop-shadow(0 0 6px #00ff88); }
+    .title h1 { font-size: 1.8rem; background: linear-gradient(135deg, #a0ffa0, #2eff7e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .header-buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+    .glass-btn { background: #0a1f0a; border: 1px solid #44ff88; padding: 8px 18px; border-radius: 40px; color: #b3ffb3; cursor: pointer; font-weight: bold; transition: 0.2s; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+    .glass-btn:hover { background: #2a6e2a; box-shadow: 0 0 12px #6effa2; }
+    /* Service Menu */
+    .service-menu { background: rgba(0, 10, 0, 0.7); border-radius: 60px; padding: 0.5rem; margin-bottom: 2rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; border: 1px solid #33ff77; }
+    .service-tab { background: #0a1a0a; border: none; padding: 10px 24px; border-radius: 40px; color: #aaffaa; font-family: monospace; font-weight: bold; cursor: pointer; transition: 0.2s; }
+    .service-tab.active { background: #1f6e1f; box-shadow: 0 0 12px #4eff88; color: white; border: 1px solid #aaffaa; }
+    .service-tab:hover { background: #2a5a2a; }
+    /* Main Layout: Tools + Download Center */
+    .dashboard { display: flex; flex-wrap: wrap; gap: 1.8rem; }
+    .tools-area { flex: 2; min-width: 280px; }
+    .download-center { flex: 1.2; min-width: 260px; background: rgba(5, 18, 5, 0.7); backdrop-filter: blur(8px); border-radius: 32px; padding: 1.2rem; border: 1px solid #44ff88; height: fit-content; position: sticky; top: 20px; }
+    .download-center h3 { display: flex; align-items: center; gap: 8px; border-left: 4px solid #66ff99; padding-left: 12px; margin-bottom: 1rem; }
+    .download-list { max-height: 400px; overflow-y: auto; margin-bottom: 1rem; }
+    .download-item { background: #0a1a0a; margin: 8px 0; padding: 10px; border-radius: 20px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #2eff7e; }
+    .download-item span { font-size: 0.8rem; word-break: break-word; max-width: 150px; }
+    .download-btn-sm { background: #1a4a1a; border: none; padding: 5px 12px; border-radius: 30px; color: white; cursor: pointer; font-size: 0.7rem; }
+    .download-btn-sm:hover { background: #3a8a3a; }
+    .clear-downloads { background: #331111; width: 100%; padding: 8px; border-radius: 40px; border: none; color: #ffaaaa; cursor: pointer; margin-top: 8px; }
+    .badge-count { background: #1eff6e; color: black; border-radius: 50px; padding: 2px 8px; font-size: 0.7rem; margin-left: 8px; }
+    .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
+    .card { background: rgba(5, 20, 5, 0.75); backdrop-filter: blur(8px); border-radius: 28px; padding: 1.4rem; border: 1px solid #33ff77; transition: transform 0.2s; }
+    .card:hover { transform: translateY(-4px); border-color: #8affb0; }
+    .card h3 { margin-bottom: 1rem; display: flex; gap: 8px; border-left: 4px solid #66ff99; padding-left: 12px; }
+    input, textarea, select { background: #0a1e0a; border: 1px solid #44ff77; border-radius: 24px; padding: 8px 14px; width: 100%; margin: 8px 0; color: #ccffcc; font-family: monospace; }
+    button.action { background: linear-gradient(95deg, #042004, #0f4a0f); border: none; padding: 10px; border-radius: 60px; color: white; font-weight: bold; width: 100%; cursor: pointer; margin-top: 8px; font-family: monospace; transition: 0.2s; }
+    button.action:hover { background: #2b822b; box-shadow: 0 0 10px #55ff88; }
+    .status-badge { font-size: 0.7rem; margin-top: 6px; color: #aaffaa; }
+    .output-area { background: #031003cc; border-radius: 32px; padding: 1rem; margin-top: 1.5rem; text-align: center; border: 1px dashed #2eff7a; }
+    footer { text-align: center; margin-top: 2rem; font-size: 0.7rem; opacity: 0.7; }
+    /* Hidden Admin Tap Area */
+    .secret-tap-area { position: fixed; bottom: 0; right: 0; width: 80px; height: 80px; z-index: 9999; cursor: pointer; opacity: 0; background: transparent; pointer-events: auto; }
+    .admin-secret-modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 480px; max-width: 90vw; background: #0a0f0aee; backdrop-filter: blur(20px); border: 2px solid #44ff88; border-radius: 32px; padding: 1.5rem; z-index: 10000; color: #aaffaa; box-shadow: 0 0 50px rgba(0,255,100,0.3); }
+    .admin-secret-modal input, .admin-secret-modal textarea { background: #021002; border-color: #55ff99; }
+    .admin-secret-modal button { background: #1a4a1a; border: none; padding: 8px; border-radius: 40px; color: white; cursor: pointer; margin-top: 8px; }
+    .close-admin { background: #331111; float: right; }
+    #customLinksList div { background: #031003; margin: 4px 0; padding: 4px 8px; border-radius: 20px; display: flex; justify-content: space-between; }
+    @media (max-width: 860px) { .dashboard { flex-direction: column; } .download-center { position: static; } }
+  </style>
+</head>
+<body>
+<canvas id="matrixCanvas"></canvas>
+<div class="app-container">
+  <header>
+    <div class="logo-area">
+      <span class="logo-icon" id="dynamicLogoIcon">🧠⚡</span>
+      <div class="title"><h1 id="dynamicTitle">TWARVIS NEXUS</h1><small id="dynamicSubtitle">unlimited PDF tools • every conversion saved</small></div>
+    </div>
+    <div class="header-buttons" id="dynamicHeaderButtons">
+      <a href="https://chat.whatsapp.com/Dz2BGwUPxsuA8BVTUXVt6n?mode=gi_t" target="_blank" class="glass-btn" id="whatsappGroupLink">💬 JOIN GROUP</a>
+      <button class="glass-btn" id="shareInviteBtn">🔗 INVITE</button>
+      <button class="glass-btn" id="installPwaBtn">📲 INSTALL</button>
+    </div>
+  </header>
+  <!-- Priority Service Menu -->
+  <div class="service-menu" id="serviceMenu">
+    <button class="service-tab active" data-tab="tab1">⭐ IMAGE → PDF</button>
+    <button class="service-tab" data-tab="tab2">📚 MERGE PDFs</button>
+    <button class="service-tab" data-tab="tab3">✂️ SPLIT PDF</button>
+    <button class="service-tab" data-tab="tab4">✏️ ANNOTATE</button>
+    <button class="service-tab" data-tab="tab5">📝 TEXT EXTRACT</button>
+    <button class="service-tab" data-tab="tab6">🖼️ OCR SCAN</button>
+    <button class="service-tab" data-tab="tab7">🗜️ COMPRESS</button>
+  </div>
+  <!-- Dashboard: Tools + Download Center -->
+  <div class="dashboard">
+    <div class="tools-area">
+      <div id="tab1" class="tool-panel active-panel">
+        <div class="tool-grid">
+          <div class="card">
+            <h3>🖼️ UNLIMITED IMAGE → PDF</h3>
+            <label>Select unlimited images (each image = separate page)</label>
+            <input type="file" id="imgInput" multiple accept="image/jpeg,image/png,image/webp,image/jpg">
+            <button class="action" id="imgToPdfBtn">⚡ CONVERT TO PDF (UNLIMITED PAGES)</button>
+            <div id="imgStatus" class="status-badge">📸 ready - select any number of images</div>
+            <small style="color:#88ff88;">✓ Each image on its own page ✓ Saved to Download Center</small>
+          </div>
+        </div>
+      </div>
+      <div id="tab2" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>📚 MERGE PDFs</h3><input type="file" id="pdfMergeInput" multiple accept="application/pdf"><button class="action" id="mergePdfsBtn">🔗 MERGE DOCUMENTS</button><div id="mergeStatus" class="status-badge">select 2+ PDFs</div></div></div>
+      </div>
+      <div id="tab3" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>✂️ SPLIT PDF (Extract pages)</h3><input type="file" id="splitPDFInput" accept="application/pdf"><input type="text" id="splitRange" placeholder="Pages: 1-3,5,7-9" value="1-2"><button class="action" id="splitPdfBtn">📄 EXTRACT SELECTED PAGES</button><div id="splitStatus" class="status-badge">select PDF</div></div></div>
+      </div>
+      <div id="tab4" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>✏️ PDF ANNOTATION</h3><input type="file" id="annotatePDF" accept="application/pdf"><select id="annoType"><option value="highlight">Highlight (yellow)</option><option value="underline">Underline</option><option value="note">Add Note</option></select><input type="text" id="noteText" placeholder="Note text"><input type="number" id="pageNum" placeholder="Page number (1-index)" value="1"><button class="action" id="applyAnnotationBtn">✍️ APPLY & SAVE</button><div id="annoStatus" class="status-badge">ready</div></div></div>
+      </div>
+      <div id="tab5" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>📝 EXTRACT TEXT FROM PDF</h3><input type="file" id="textExtractPDF" accept="application/pdf"><button class="action" id="extractTextBtn">📋 EXTRACT TEXT</button><textarea id="extractedTextArea" rows="4" placeholder="Extracted text appears here..." readonly></textarea><button class="action" id="copyTextBtn">📎 COPY TO CLIPBOARD</button><div id="extractStatus" class="status-badge">extract directly</div></div></div>
+      </div>
+      <div id="tab6" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>🖼️ OCR: IMAGE → EDITABLE TEXT</h3><input type="file" id="ocrImage" accept="image/jpeg,image/png,image/jpg"><button class="action" id="ocrBtn">🔍 CONVERT TO TEXT</button><textarea id="ocrResult" rows="4" placeholder="OCR result..."></textarea><div id="ocrStatus" class="status-badge">supports JPG/PNG</div></div></div>
+      </div>
+      <div id="tab7" class="tool-panel" style="display:none;">
+        <div class="tool-grid"><div class="card"><h3>🗜️ COMPRESS PDF</h3><input type="file" id="pdfCompress" accept="application/pdf"><button class="action" id="compressBtn">📦 OPTIMIZE & COMPRESS</button><div id="compressStatus" class="status-badge">select PDF</div></div></div>
+      </div>
+    </div>
+    <!-- DOWNLOAD CENTER - collects every generated PDF -->
+    <div class="download-center">
+      <h3>📥 DOWNLOAD CENTER <span id="downloadCountBadge" class="badge-count">0</span></h3>
+      <div id="downloadList" class="download-list">
+        <div style="color:#88aa88; text-align:center; padding:20px;">Your generated PDFs will appear here ⚡</div>
+      </div>
+      <button id="clearAllDownloadsBtn" class="clear-downloads">🗑️ CLEAR ALL</button>
+      <button id="downloadAllBtn" class="action" style="margin-top:8px; background:#1a5a1a;">⬇️ DOWNLOAD ALL (ZIP)</button>
+      <small style="display:block; text-align:center; margin-top:8px;">✓ Every conversion is saved automatically</small>
+    </div>
+  </div>
+  <div class="output-area"><p id="globalOutput">⚡ SYSTEM ACTIVE • PDFs auto-saved to Download Center • Unlimited conversions ⚡</p></div>
+  <footer>🔒 100% local • no uploads • unlimited images to PDF (each on separate page) • PWA ready</footer>
+</div>
+<!-- Hidden Tap Area (bottom-right corner) -->
+<div class="secret-tap-area" id="secretTapArea"></div>
+<!-- Secret Admin Modal -->
+<div id="adminSecretModal" class="admin-secret-modal">
+  <button class="close-admin" id="closeAdminSecret">✖️</button>
+  <h3>🔐 ADMIN VAULT</h3>
+  <input type="password" id="adminPassword" placeholder="Enter master code" autocomplete="off">
+  <button id="verifyAdminBtn">UNLOCK PANEL</button>
+  <div id="adminPanelContent" style="display:none; margin-top:15px;">
+    <hr style="border-color:#44ff88;">
+    <label>🎨 Logo Icon (emoji):</label><input type="text" id="adminLogoIcon" placeholder="🧠⚡">
+    <label>📌 Site Title:</label><input type="text" id="adminTitle" placeholder="TWARVIS NEXUS">
+    <label>📝 Subtitle:</label><input type="text" id="adminSubtitle" placeholder="unlimited PDF tools">
+    <label>🔗 ADD CUSTOM LINK (with title):</label>
+    <input type="text" id="newLinkName" placeholder="Link title e.g., Study Hub">
+    <input type="text" id="newLinkUrl" placeholder="https://...">
+    <button id="addCustomLinkBtn">➕ ADD TO HEADER</button>
+    <label>📂 Manage Custom Links (click ❌ to delete):</label>
+    <div id="customLinksList" style="max-height:150px; overflow-y:auto; background:#021002; border-radius:16px; padding:6px;"></div>
+    <label>🎨 Extra CSS/JS tweaks:</label>
+    <textarea id="adminCustomCode" rows="3" placeholder="/* custom styles or script */"></textarea>
+    <button id="applyAdminConfigBtn">💾 APPLY CHANGES & CLOSE</button>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+  // ================= MATRIX RAIN ==================
+  const canvas = document.getElementById("matrixCanvas");
+  const ctx = canvas.getContext("2d");
+  function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&";
+  let fontSize = 16;
+  let columns = Math.floor(canvas.width / fontSize);
+  let drops = Array(columns).fill(1);
+  function draw() {
+    if(!ctx) return;
+    ctx.fillStyle = "rgba(0,0,0,0.045)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = `${fontSize}px monospace`;
+    for(let i=0;i<drops.length;i++) {
+      let text = chars[Math.floor(Math.random()*chars.length)];
+      ctx.fillStyle = "#1eff6e";
+      ctx.fillText(text, i*fontSize, drops[i]*fontSize);
+      if(drops[i]*fontSize > canvas.height && Math.random() > 0.975) drops[i]=0;
+      drops[i]++;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+  // ========== DOWNLOAD CENTER SYSTEM ==========
+  let generatedFiles = []; // each: { name, blob, url }
+  function addToDownloadCenter(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    generatedFiles.push({ name: filename, blob: blob, url: url });
+    renderDownloadList();
+    showMsg(`✅ "${filename}" saved to Download Center`);
+  }
+  function renderDownloadList() {
+    const container = document.getElementById('downloadList');
+    const badge = document.getElementById('downloadCountBadge');
+    badge.innerText = generatedFiles.length;
+    if(generatedFiles.length === 0) {
+      container.innerHTML = '<div style="color:#88aa88; text-align:center; padding:20px;">Your generated PDFs will appear here ⚡</div>';
+      return;
+    }
+    container.innerHTML = '';
+    generatedFiles.forEach((file, idx) => {
+      const div = document.createElement('div');
+      div.className = 'download-item';
+      div.innerHTML = `
+        <span>📄 ${file.name}</span>
+        <button class="download-btn-sm" data-idx="${idx}">⬇️ DOWNLOAD</button>
+      `;
+      container.appendChild(div);
+    });
+    document.querySelectorAll('.download-btn-sm').forEach(btn => {
+      btn.onclick = (e) => {
+        const idx = parseInt(btn.getAttribute('data-idx'));
+        const file = generatedFiles[idx];
+        const a = document.createElement('a');
+        a.href = file.url;
+        a.download = file.name;
+        a.click();
+        showMsg(`Downloading ${file.name}`);
+      };
+    });
+  }
+  document.getElementById('clearAllDownloadsBtn').onclick = () => {
+    generatedFiles.forEach(f => URL.revokeObjectURL(f.url));
+    generatedFiles = [];
+    renderDownloadList();
+    showMsg("🗑️ All files cleared from Download Center");
+  };
+  document.getElementById('downloadAllBtn').onclick = async () => {
+    if(generatedFiles.length === 0) return showMsg("No files to download");
+    const zip = new JSZip();
+    for(let file of generatedFiles) {
+      zip.file(file.name, file.blob);
+    }
+    const zipBlob = await zip.generateAsync({ type: "blob" });
+    const zipUrl = URL.createObjectURL(zipBlob);
+    const a = document.createElement('a');
+    a.href = zipUrl;
+    a.download = `twarvis_all_files_${Date.now()}.zip`;
+    a.click();
+    URL.revokeObjectURL(zipUrl);
+    showMsg(`📦 Downloading ZIP with ${generatedFiles.length} files`);
+  };
+  // Helper: Save any generated blob to center + trigger download optionally
+  function saveAndDownload(blob, defaultName) {
+    addToDownloadCenter(defaultName, blob);
+    // Also trigger immediate download for convenience
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = defaultName;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  async function toBase64(file) { return new Promise((r,rej)=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.onerror=rej; fr.readAsDataURL(file); }); }
+  function showMsg(msg) { document.getElementById('globalOutput').innerHTML = msg; setTimeout(()=>{ if(document.getElementById('globalOutput').innerHTML === msg) document.getElementById('globalOutput').innerHTML = "⚡ ready ⚡"; },3000); }
+  // ========== UNLIMITED IMAGE TO PDF ==========
+  document.getElementById('imgToPdfBtn').onclick = async () => {
+    const files = document.getElementById('imgInput').files;
+    if(files.length === 0) return showMsg("❌ Select at least one image");
+    const { jsPDF } = window.jspdf;
+    let pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 10;
+    const maxWidth = pageWidth - margin * 2;
+    for(let i = 0; i < files.length; i++) {
+      const imgData = await toBase64(files[i]);
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          let imgW = img.width, imgH = img.height;
+          let ratio = imgW / imgH;
+          let finalWidth = maxWidth;
+          let finalHeight = finalWidth / ratio;
+          if(finalHeight > pageHeight - margin * 2) {
+            finalHeight = pageHeight - margin * 2;
+            finalWidth = finalHeight * ratio;
+          }
+          const xOffset = (pageWidth - finalWidth) / 2;
+          const yOffset = (pageHeight - finalHeight) / 2;
+          if(i !== 0) pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = imgData;
+      });
+    }
+    const pdfBlob = pdf.output('blob');
+    const filename = `twarvis_images_${files.length}_pages_${Date.now()}.pdf`;
+    saveAndDownload(pdfBlob, filename);
+    document.getElementById('imgStatus').innerHTML = `✅ ${files.length} images → PDF (${files.length} pages) saved to center`;
+  };
+  // ========== MERGE PDFs ==========
+  document.getElementById('mergePdfsBtn').onclick = async () => {
+    const files = document.getElementById('pdfMergeInput').files;
+    if(files.length < 2) return showMsg("Select at least 2 PDFs");
+    const merged = await PDFLib.PDFDocument.create();
+    for(let f of files) {
+      const bytes = await f.arrayBuffer();
+      const pdf = await PDFLib.PDFDocument.load(bytes);
+      const pages = await merged.copyPages(pdf, pdf.getPageIndices());
+      pages.forEach(p=>merged.addPage(p));
+    }
+    const mergedBytes = await merged.save();
+    const blob = new Blob([mergedBytes], { type: "application/pdf" });
+    saveAndDownload(blob, `merged_${files.length}_files_${Date.now()}.pdf`);
+    document.getElementById('mergeStatus').innerHTML = `✅ merged ${files.length} PDFs`;
+  };
+  // ========== SPLIT PDF ==========
+  document.getElementById('splitPdfBtn').onclick = async () => {
+    const file = document.getElementById('splitPDFInput').files[0];
+    if(!file) return showMsg("Select PDF to split");
+    let rangeStr = document.getElementById('splitRange').value;
+    let pagesToKeep = new Set();
+    let parts = rangeStr.split(',');
+    for(let part of parts) {
+      if(part.includes('-')) {
+        let [start,end] = part.split('-').map(Number);
+        for(let i=start; i<=end; i++) pagesToKeep.add(i);
+      } else pagesToKeep.add(parseInt(part));
+    }
+    const indices = Array.from(pagesToKeep).sort((a,b)=>a-b).map(p=>p-1).filter(i=>i>=0);
+    if(indices.length===0) return showMsg("invalid page range");
+    const bytes = await file.arrayBuffer();
+    const srcDoc = await PDFLib.PDFDocument.load(bytes);
+    const newDoc = await PDFLib.PDFDocument.create();
+    const copiedPages = await newDoc.copyPages(srcDoc, indices);
+    copiedPages.forEach(p=>newDoc.addPage(p));
+    const newBytes = await newDoc.save();
+    const blob = new Blob([newBytes], { type: "application/pdf" });
+    saveAndDownload(blob, `extracted_pages_${Date.now()}.pdf`);
+    document.getElementById('splitStatus').innerHTML = `✅ extracted ${indices.length} pages`;
+  };
+  // ========== ANNOTATION ==========
+  document.getElementById('applyAnnotationBtn').onclick = async () => {
+    const file = document.getElementById('annotatePDF').files[0];
+    if(!file) return showMsg("Select PDF");
+    const annoType = document.getElementById('annoType').value;
+    const noteText = document.getElementById('noteText').value;
+    const pageNum = parseInt(document.getElementById('pageNum').value)-1;
+    try {
+      const bytes = await file.arrayBuffer();
+      const pdfDoc = await PDFLib.PDFDocument.load(bytes);
+      const pages = pdfDoc.getPages();
+      if(pageNum>=pages.length) throw new Error("invalid page");
+      const page = pages[pageNum];
+      const { height } = page.getSize();
+      if(annoType === 'highlight') page.drawRectangle({ x: 50, y: height-100, width: 200, height: 20, color: PDFLib.rgb(1,1,0), opacity: 0.5 });
+      else if(annoType === 'underline') page.drawLine({ start: { x:50, y:height-80 }, end: { x:250, y:height-80 }, color: PDFLib.rgb(0,1,0), thickness: 2 });
+      else if(annoType === 'note') page.drawText(`Note: ${noteText || "important"}`, { x: 60, y: height-130, size: 12, color: PDFLib.rgb(0.2,1,0.2) });
+      const modifiedBytes = await pdfDoc.save();
+      const blob = new Blob([modifiedBytes], { type: "application/pdf" });
+      saveAndDownload(blob, `annotated_${Date.now()}.pdf`);
+      document.getElementById('annoStatus').innerHTML = "annotation saved";
+    } catch(e) { showMsg("Error: "+e.message); }
+  };
+  // ========== TEXT EXTRACTION (no PDF save, just text) ==========
+  function loadPdfJsAndExtract(file, callback) {
+    const script = document.createElement('script');
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js";
+    script.onload = async () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = "";
+      for(let i=1;i<=pdf.numPages;i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const strings = content.items.map(item=>item.str);
+        fullText += strings.join(" ") + "\n";
+      }
+      callback(fullText);
+    };
+    document.head.appendChild(script);
+  }
+  document.getElementById('extractTextBtn').onclick = async () => {
+    const file = document.getElementById('textExtractPDF').files[0];
+    if(!file) return showMsg("Upload PDF");
+    document.getElementById('extractStatus').innerHTML = "extracting...";
+    loadPdfJsAndExtract(file, (text) => {
+      document.getElementById('extractedTextArea').value = text;
+      document.getElementById('extractStatus').innerHTML = "✅ extracted!";
+      showMsg("Text extraction complete (copy from box)");
+    });
+  };
+  document.getElementById('copyTextBtn').onclick = () => {
+    const txt = document.getElementById('extractedTextArea').value;
+    if(!txt) return showMsg("No text");
+    navigator.clipboard.writeText(txt);
+    showMsg("📋 Copied!");
+  };
+  // ========== OCR ==========
+  document.getElementById('ocrBtn').onclick = async () => {
+    const imgFile = document.getElementById('ocrImage').files[0];
+    if(!imgFile) return showMsg("Select image");
+    document.getElementById('ocrStatus').innerHTML = "OCR processing...";
+    const { data: { text } } = await Tesseract.recognize(imgFile, 'eng');
+    document.getElementById('ocrResult').value = text;
+    document.getElementById('ocrStatus').innerHTML = "✅ OCR done!";
+    showMsg("Text extracted from image");
+  };
+  // ========== COMPRESS ==========
+  document.getElementById('compressBtn').onclick = async () => {
+    const file = document.getElementById('pdfCompress').files[0];
+    if(!file) return showMsg("Select PDF");
+    const bytes = await file.arrayBuffer();
+    const pdf = await PDFLib.PDFDocument.load(bytes);
+    const compressed = await pdf.save({ useObjectStreams: true });
+    const blob = new Blob([compressed], { type: "application/pdf" });
+    const ratio = ((1 - compressed.byteLength/file.size)*100).toFixed(1);
+    saveAndDownload(blob, `compressed_${Date.now()}.pdf`);
+    document.getElementById('compressStatus').innerHTML = `✅ compressed ${ratio}%`;
+  };
+  // UI status updates
+  document.getElementById('imgInput').addEventListener('change', (e)=>document.getElementById('imgStatus').innerHTML = `📸 ${e.target.files.length} images selected (unlimited pages)`);
+  document.getElementById('pdfMergeInput').addEventListener('change', (e)=>document.getElementById('mergeStatus').innerHTML = `${e.target.files.length} PDFs ready`);
+  document.getElementById('pdfCompress').addEventListener('change', (e)=>document.getElementById('compressStatus').innerHTML = e.target.files[0]?.name.slice(0,20)||'none');
+  document.getElementById('splitPDFInput').addEventListener('change', (e)=>document.getElementById('splitStatus').innerHTML = e.target.files[0]?.name||'selected');
+  document.getElementById('shareInviteBtn').onclick = () => { navigator.share ? navigator.share({title:'Twarvis', text:'Join Twarvis Student Suite', url:'https://chat.whatsapp.com/Dz2BGwUPxsuA8BVTUXVt6n'}) : prompt("Share link:", "https://chat.whatsapp.com/Dz2BGwUPxsuA8BVTUXVt6n"); };
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; document.getElementById('installPwaBtn').style.display = 'inline-flex'; });
+  document.getElementById('installPwaBtn').onclick = () => { if(deferredPrompt) { deferredPrompt.prompt(); } else showMsg("Install via browser menu"); };
+  // ========== SECRET ADMIN (6 taps) ==========
+  let tapCount = 0, tapTimeout;
+  const secretArea = document.getElementById('secretTapArea');
+  const adminModal = document.getElementById('adminSecretModal');
+  const closeAdminBtn = document.getElementById('closeAdminSecret');
+  secretArea.addEventListener('click', () => { tapCount++; clearTimeout(tapTimeout); tapTimeout = setTimeout(()=>tapCount=0,800); if(tapCount>=6) { tapCount=0; adminModal.style.display='block'; } });
+  closeAdminBtn.onclick = () => { adminModal.style.display='none'; document.getElementById('adminPanelContent').style.display='none'; };
+  const MASTER_CODE = "TWARVIS2025";
+  document.getElementById('verifyAdminBtn').onclick = () => {
+    if(document.getElementById('adminPassword').value === MASTER_CODE) {
+      document.getElementById('adminPanelContent').style.display = 'block';
+      document.getElementById('adminPassword').style.display = 'none';
+      document.getElementById('verifyAdminBtn').style.display = 'none';
+      loadConfigToAdmin();
+    } else alert("Access denied");
+  };
+  let customLinks = JSON.parse(localStorage.getItem('twarvis_custom_links') || '[]');
+  function renderCustomLinksList() {
+    const container = document.getElementById('customLinksList');
+    if(!container) return;
+    container.innerHTML = '';
+    customLinks.forEach((link, idx) => {
+      const div = document.createElement('div');
+      div.innerHTML = `<span>🔗 ${link.name}</span><button data-idx="${idx}" class="deleteLinkBtn" style="background:#331111; padding:2px 12px;">❌</button>`;
+      container.appendChild(div);
+    });
+    document.querySelectorAll('.deleteLinkBtn').forEach(btn => {
+      btn.onclick = (e) => { const idx = parseInt(btn.getAttribute('data-idx')); customLinks.splice(idx,1); localStorage.setItem('twarvis_custom_links', JSON.stringify(customLinks)); renderCustomLinksList(); applyAdminUI(); };
+    });
+  }
+  function loadConfigToAdmin() {
+    document.getElementById('adminLogoIcon').value = document.querySelector('.logo-icon')?.innerText || "🧠⚡";
+    document.getElementById('adminTitle').value = document.getElementById('dynamicTitle')?.innerText || "TWARVIS NEXUS";
+    document.getElementById('adminSubtitle').value = document.getElementById('dynamicSubtitle')?.innerText || "unlimited PDF tools";
+    renderCustomLinksList();
+  }
+  document.getElementById('addCustomLinkBtn').onclick = () => {
+    const name = document.getElementById('newLinkName').value.trim();
+    let url = document.getElementById('newLinkUrl').value.trim();
+    if(!name || !url) return alert("Enter title and URL");
+    if(!url.startsWith('http')) url = 'https://'+url;
+    customLinks.push({ name, url });
+    localStorage.setItem('twarvis_custom_links', JSON.stringify(customLinks));
+    document.getElementById('newLinkName').value = '';
+    document.getElementById('newLinkUrl').value = '';
+    renderCustomLinksList();
+    applyAdminUI();
+  };
+  function applyAdminUI() {
+    if(document.getElementById('adminLogoIcon').value) document.querySelector('.logo-icon').innerText = document.getElementById('adminLogoIcon').value;
+    if(document.getElementById('adminTitle').value) document.getElementById('dynamicTitle').innerText = document.getElementById('adminTitle').value;
+    if(document.getElementById('adminSubtitle').value) document.getElementById('dynamicSubtitle').innerText = document.getElementById('adminSubtitle').value;
+    const header = document.getElementById('dynamicHeaderButtons');
+    const wa = document.getElementById('whatsappGroupLink');
+    const invite = document.getElementById('shareInviteBtn');
+    const install = document.getElementById('installPwaBtn');
+    header.innerHTML = '';
+    header.appendChild(wa); header.appendChild(invite); header.appendChild(install);
+    customLinks.forEach(link => { const a = document.createElement('a'); a.href=link.url; a.target="_blank"; a.className="glass-btn dynamic-link"; a.innerText=link.name; header.appendChild(a); });
+    const customCode = document.getElementById('adminCustomCode').value;
+    if(customCode) { let styleMatch = customCode.match(/<style>([\s\S]*?)<\/style>/); let scriptMatch = customCode.match(/<script>([\s\S]*?)<\/script>/); if(styleMatch){ let s=document.createElement('style'); s.innerHTML=styleMatch[1]; document.head.appendChild(s); } if(scriptMatch) eval(scriptMatch[1]); }
+    showMsg("✅ Admin config applied");
+  }
+  document.getElementById('applyAdminConfigBtn').onclick = () => { applyAdminUI(); adminModal.style.display='none'; };
+  renderCustomLinksList();
+  applyAdminUI();
+  // Tab switching
+  const tabs = document.querySelectorAll('.service-tab');
+  const panels = document.querySelectorAll('.tool-panel');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const tabId = tab.getAttribute('data-tab');
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      panels.forEach(panel => panel.style.display = 'none');
+      const activePanel = document.getElementById(tabId);
+      if(activePanel) activePanel.style.display = 'block';
+    });
+  });
+</script>
+<center><font size="2">This is the free demo result. For a full version of this website, please go to  <a href="https://www6.waybackmachinedownloader.com/website-downloader-online/scrape-all-files/">Website Downloader</a></font></center></body>
+</html>
